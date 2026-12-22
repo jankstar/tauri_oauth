@@ -1,7 +1,7 @@
 # Tauri oauth2 example (Tauri + Vue 3 + TypeScript)
 
 ## 0 summary
-This example is a Tauri app with a Vue 3 / TS client and for an authentication of the user via a Google account/email, i.e., the Google login window opens and the user must log in and agree to the transfer of his profile data (name and email).
+This example is a Tauri app with a Vue 3 / TS client that authenticates the user via a Google account/email, i.e., the Google login window opens and the user must log in and agree to the transfer of their profile data (name and email).
 The user data and the refresh token are stored, so that subsequently at the start of the app an automatic login takes place.
 
 Attention: this application is not intended for productive use, because user data and token are not encrypted, but stored in plain text! <br>
@@ -13,15 +13,15 @@ Attention: this application is not intended for productive use, because user dat
 ## 2 Preparation
 
 ## 2.1 Google GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET
-For an authentication via a Google account we need a Google Client ID and a Cliebt Secret key for the API gmail and oauth2 for our application. For this purpose there are instructions ``https://cloud.google.com/docs/authentication`` at Google.
+For an authentication via a Google account we need a Google Client ID and a Client Secret key for the API gmail and oauth2 for our application. For this purpose there are instructions ``https://cloud.google.com/docs/authentication`` at Google.
 
-The settings are done via ``https://console.cloud.google.com/`` in the item 'Enable API and services/ceredentials' and 'OAuth2 client IDs'.  Here are some settings to consider if we want to authenticate with Tauri.
+The settings are done via ``https://console.cloud.google.com/`` in the item 'Enable API and services/credentials' and 'OAuth2 client IDs'.  Here are some settings to consider if we want to authenticate with Tauri.
 
 
-We are using authentication a web app, our application is running in Tauri on a server on the one hand, on the other hand we need our own server for the redirect. This redirect URI must be specified there 'Authorized redirect URIs'.
-In my example I use for the server ``http://localhost:1420`` (this is in the tari.conf.json) and for the redirect ``http://127.0.0.1:1421`` - so the port 1421. This URL is used in Tauri and must be authenticated with Google for the request.
+We are using authentication for a web app: our application is running in Tauri on a server on the one hand, on the other hand we need our own server for the redirect. This redirect URI must be specified there under 'Authorized redirect URIs'.
+In my example I use for the server ``http://localhost:1420`` (this is in the tauri.conf.json) and for the redirect ``http://127.0.0.1:1421`` - so the port 1421. This URL is used in Tauri and must be authorized with Google for the request.
 
-The Client ID and Client Secrete data can be found on the page.
+The Client ID and Client Secret data can be found on the page.
 
 ## 2.2 ``.env`` File
 A ``.env`` file with the following data is needed in the ```src-tauri``` directory:
@@ -29,7 +29,7 @@ A ``.env`` file with the following data is needed in the ```src-tauri``` directo
 GOOGLE_CLIENT_ID=<CLIENT_ID>
 GOOGLE_CLIENT_SECRET=<CLIENT_SECRET>
 ```
-For the application, the Google Client/Secrete must be created and written to the file, otherwise the program will not work.
+For the application, the Google Client ID/Client Secret must be created and written to the file, otherwise the program will not work.
 
 Note: this example is intended for testing only. The ``.env`` file is not part of the built app, it must be located in the directory from which the app is started (parent directories are searched as well). If it is not found, the app exits with an error.
 - ``npm run tauri dev`` starts the app in ``src-tauri``, so the file is found there
@@ -77,7 +77,7 @@ pub struct UserData {
 }
 ...
 ```
-This class is also used to read and set the user data, the token and the save as file. 
+This class is also used to read and set the user data and the token, and to save them to a file.
 Attention: this function is only a test implementation and not intended for productive use. 
 With the refresh token, an automatic attempt is made to log in again when the application is started, i.e. if this works, the user remains logged in right away.
 
@@ -208,12 +208,12 @@ async fn js2rs(
 }
 ```
 
-## 3.5 Call ``log_in()``and ``get_token`` for OAuth2
+## 3.5 Call ``log_in()`` and ``get_token`` for OAuth2
 The solution used here is taken from ``https://github.com/ramosbugs/oauth2-rs/blob/main/examples/google.rs`` and slightly optimised.
 
 The ``log_in()`` function first fetches the access token via OAuth2 and then the user data for authentication. Only if both actions were successful, ``true`` is returned.
 
-Match the ``get_token()`` function:
+The ``log_in()`` function calls ``get_token()``:
 ```rust
     pub async fn log_in(&mut self, window: &tauri::WebviewWindow) -> bool {
         let l_do: i32 = 'block: {
@@ -237,7 +237,7 @@ Match the ``get_token()`` function:
 
     ...
 ```
-The login via ``get_toek()`` can use the email address or suggest it in the mask. If there is a refresh token, this can be used first. For this case a login is not necessary. These values are passed.
+The login via ``get_token()`` can use the email address or suggest it in the mask. If there is a refresh token, this can be used first. For this case a login is not necessary. These values are passed.
 
 ```rust
 ...
@@ -271,15 +271,15 @@ The login via ``get_toek()`` can use the email address or suggest it in the mask
 ...
 ```
 
-At this point, the client is initialised for the OAuth2 call with the URLs : <br>
+At this point, the client is initialised for the OAuth2 call with the URLs: <br>
 ``auth_url`` - Authentication <br>
 ``token_url`` - Token endpoint <br>
-``redirect_uri`` - the Redirect URL, which is an additional server that accepts the token. This URL must be authenticated for the Google client. <br>
+``redirect_uri`` - the Redirect URL, which is an additional server that receives the code. This URL must be authorized for the Google client. <br>
 ``revocation_url`` - URL for revoking the token <br>
 
 The ``http_client`` is used for all token requests.
 
-If the refresh token is transferred, the authentication token is first requested with this token:
+If a refresh token is passed, the access token is first requested with this token:
 ```rust
 ...
     if refresh_token.is_some() {
@@ -465,7 +465,7 @@ The Tauri window for the login must be closed at the right moment, furthermore, 
 ```
 The timer or the event ``CloseRequested`` connects to the server, which then causes the login to be aborted.
 
-``StandardTokenResponse`` returns the following response:
+The token request returns the following ``StandardTokenResponse``:
 ```json
 StandardTokenResponse {
     access_token: AccessToken([redacted]),
@@ -530,6 +530,6 @@ The client was not implemented further for this example, only a ``get_user`` is 
 Setting up OAuth2 authentication for Google and using it in Tauri is not easy, but it can be done. This is a simple way to link a Tauri app to a Google account or email. 
 
 The Rust Crate for OAuth provides nice examples, but you have to search and try out the details. 
-All in all, the functions are ready for productive use.
+All in all, the ``oauth2`` crate and Tauri are ready for productive use. This example itself is intended for testing only (see the note at the beginning).
 
 (2023/10/01)
