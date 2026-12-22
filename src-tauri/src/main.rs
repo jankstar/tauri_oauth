@@ -546,6 +546,15 @@ async fn js2rs(
 fn main() {
     tracing_subscriber::fmt::init();
 
+    // The Google credentials are required, exit before any window opens if they are missing
+    dotenv().ok();
+    for key in ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] {
+        if std::env::var(key).is_err() {
+            eprintln!("error - {} is not set, check the .env file (searched in the current directory and its parents)", key);
+            std::process::exit(1);
+        }
+    }
+
     let app = tauri::Builder::default()
         .manage(AppData {
             user_data: UserData::init_user_data().into(), //the user data

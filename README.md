@@ -27,9 +27,14 @@ The Client ID and Client Secrete data can be found on the page.
 A ``.env`` file with the following data is needed in the ```src-tauri``` directory:
 ```json
 GOOGLE_CLIENT_ID=<CLIENT_ID>
-GOOGLE_CLIENT_SECRET=>CLIENT_SECRET>
+GOOGLE_CLIENT_SECRET=<CLIENT_SECRET>
 ```
 For the application, the Google Client/Secrete must be created and written to the file, otherwise the program will not work.
+
+Note: this example is intended for testing only. The ``.env`` file is not part of the built app, it must be located in the directory from which the app is started (parent directories are searched as well). If it is not found, the app exits with an error.
+- ``npm run tauri dev`` starts the app in ``src-tauri``, so the file is found there
+- the built program must be started from a directory with the ``.env`` file, e.g. ``cd src-tauri`` and then ``./target/release/tauri_oauth``
+- double-clicking the ``.app`` does not work, because the start directory is a different one
 
 ## 2.3 Google Playground
 The google oauth2 functions can be tested via the URL "https://developers.google.com/oauthplayground/".
@@ -96,6 +101,15 @@ An invoke-handler ``js2rs`` is registered. At this point a handler of the event 
 fn main() {
     tracing_subscriber::fmt::init();
 
+    // The Google credentials are required, exit before any window opens if they are missing
+    dotenv().ok();
+    for key in ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] {
+        if std::env::var(key).is_err() {
+            eprintln!("error - {} is not set, check the .env file (searched in the current directory and its parents)", key);
+            std::process::exit(1);
+        }
+    }
+
     let app = tauri::Builder::default()
         .manage(AppData {
             user_data: UserData::init_user_data().into(), //the user data
@@ -129,11 +143,11 @@ the user is immediately available at a new login, because the browser still has 
 
 ```rust
 // A function that sends a message from Rust to JavaScript via a Tauri Event
-pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Manager<R>) {
+pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Emitter<R>) {
     let mut sub_message = message.clone();
     sub_message.truncate(50);
     info!(?sub_message, "rs2js");
-    match manager.emit_all("rs2js", message) {
+    match manager.emit("rs2js", message) {
         Ok(_) => {}
         Err(err) => {
             error!(?err);
@@ -146,7 +160,7 @@ pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Manager<R
 /// The Tauri command that gets called when Tauri `invoke` JavaScript API is called
 #[tauri::command(async)]
 async fn js2rs(
-    window: tauri::Window,
+    window: tauri::WebviewWindow,
     message: String,
     app_data: tauri::State<'_, AppData>,
 ) -> Result<String, String> {
@@ -158,7 +172,7 @@ async fn js2rs(
         let mut logged_in = app_data.logged_in.lock().await;
 
         if logged_in.clone() != true {
-            match window.get_window("main") {
+            match window.get_webview_window("main") {
                 Some(main_window) => {
                     main_window.hide();
 
@@ -201,7 +215,7 @@ The ``log_in()`` function first fetches the access token via OAuth2 and then the
 
 Match the ``get_token()`` function:
 ```rust
-    pub async fn log_in(&mut self, window: &tauri::Window) -> bool {
+    pub async fn log_in(&mut self, window: &tauri::WebviewWindow) -> bool {
         let l_do: i32 = 'block: {
             let (l_access_token, l_refresh_token) =
                 match get_token(&window, self.user.email.clone(), self.refresh_token.clone()).await
@@ -236,21 +250,24 @@ The login via ``get_toek()`` can use the email address or suggest it in the mask
     let token_url = TokenUrl::new("https://www.googleapis.com/oauth2/v3/token".to_string())?; //.expect("Invalid token endpoint URL");
 
     // Set up the config for the Google OAuth2 process.
-    let client = BasicClient::new(
-        google_client_id,
-        Some(google_client_secret),
-        auth_url,
-        Some(token_url),
-    )
+    let client = BasicClient::new(google_client_id)
+    .set_client_secret(google_client_secret)
+    .set_auth_uri(auth_url)
+    .set_token_uri(token_url)
     // This example will be running its own server at http://127.0.0.1:1421
     // See below for the server implementation.
     .set_redirect_uri(
         RedirectUrl::new("http://127.0.0.1:1421".to_string())?, //.expect("Invalid redirect URL"),
     )
     // Google supports OAuth 2.0 Token Revocation (RFC-7009)
-    .set_revocation_uri(
+    .set_revocation_url(
         RevocationUrl::new("https://oauth2.googleapis.com/revoke".to_string())?, //.expect("Invalid revocation endpoint URL"),
     ); //.set_introspection_uri(introspection_url);
+
+    // The HTTP client must not follow redirects (SSRF protection)
+    let http_client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
 ...
 ```
 
@@ -258,7 +275,9 @@ At this point, the client is initialised for the OAuth2 call with the URLs : <br
 ``auth_url`` - Authentication <br>
 ``token_url`` - Token endpoint <br>
 ``redirect_uri`` - the Redirect URL, which is an additional server that accepts the token. This URL must be authenticated for the Google client. <br>
-``revocation_uri``- URL for revoking the token <br>
+``revocation_url`` - URL for revoking the token <br>
+
+The ``http_client`` is used for all token requests.
 
 If the refresh token is transferred, the authentication token is first requested with this token:
 ```rust
@@ -268,7 +287,7 @@ If the refresh token is transferred, the authentication token is first requested
 
         match client
         .exchange_refresh_token(&refresh_token.unwrap().clone())
-        .request_async(async_http_client)
+        .request_async(&http_client)
         .await {
             Ok(token_response) => {
                 let access_token = token_response.access_token().clone();
@@ -310,10 +329,10 @@ This ``authorize_url`` is now started in a new Tauri window:
 ...
     let handle = window.app_handle();
 
-    let login_window = tauri::WindowBuilder::new(
-        &handle,
+    let login_window = tauri::WebviewWindowBuilder::new(
+        handle,
         "Google_Login", /* the unique window label */
-        tauri::WindowUrl::External(
+        tauri::WebviewUrl::External(
             authorize_url.to_string().parse()?, //.expect("error WindowBuilder WindowUrl parse"),
         ),
     )
@@ -398,7 +417,7 @@ Now, of course, a server must be started on the redirected URL, which then reads
             let token_response = match client
                 .exchange_code(code)
                 .set_pkce_verifier(pkce_code_verifier)
-                .request_async(async_http_client)
+                .request_async(&http_client)
                 .await
             {
                 Ok(res) => res,
@@ -446,10 +465,13 @@ StandardTokenResponse {
     scopes: Some(
         [
             Scope(
+                "https://www.googleapis.com/auth/userinfo.email",
+            ),
+            Scope(
                 "https://www.googleapis.com/auth/userinfo.profile",
             ),
             Scope(
-                "https://www.googleapis.com/auth/userinfo.email",
+                "openid",
             ),
         ],
     ),
