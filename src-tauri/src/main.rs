@@ -355,7 +355,7 @@ async fn get_token(
                         break;
                     }
                 };
-                println!("redirect_url: \n{}", redirect_url.clone());
+                println!("redirect_url: \n{}", redirect_url);
                 let url = url::Url::parse(&("http://localhost".to_string() + redirect_url))?;
 
                 use std::borrow::Cow;
