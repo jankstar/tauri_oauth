@@ -36,6 +36,8 @@ Note: this example is intended for testing only. The ``.env`` file is not part o
 - the built program must be started from a directory with the ``.env`` file, e.g. ``cd src-tauri`` and then ``./target/release/tauri_oauth``
 - double-clicking the ``.app`` does not work, because the start directory is a different one
 
+Copy ``src-tauri/.env.example`` to ``src-tauri/.env`` and enter your own Google credentials.
+
 ## 2.3 Google Playground
 The google oauth2 functions can be tested via the URL "https://developers.google.com/oauthplayground/".
 
