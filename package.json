@@ -15,9 +15,9 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^1.5.1",
-    "@vitejs/plugin-vue": "^4.2.3",
-    "typescript": "^5.0.2",
-    "vite": "^7.3.8",
-    "vue-tsc": "^3.4.3"
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.5",
+    "vue-tsc": "^3.4.4"
   }
 }
