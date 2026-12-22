@@ -40,6 +40,8 @@ In addition to authentication via OAuth2, the access token should also query use
 If the values ``profile email`` are requested as ``scope`` in the request, the following structure is available:
 ```rust
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
+// Google may omit fields (e.g. `locale`), missing ones fall back to their default
+#[serde(default)]
 /// # User
 /// struct for the google user data
 pub struct User {
@@ -119,7 +121,7 @@ fn main() {
 ## 3.4 Tauri: rust from/to Vue.js
 The transfer of data from/to rust or from/to Vue.js is done as a json string.
 In my example two commands are implemented as string: 
-``get_user``: liefert die Daten zum User bzw. führt ein Login durch, wenn kein User eingeloggt ist.
+``get_user``: returns the user data, or performs a login if no user is logged in.
 
 ``logout``: deletes the user data, the tokens and the ``logged_in`` flag in the app and file.
 Note: There is also the possibility to log out the Google user via the token, this function is available but not implemented here. For this reason 
@@ -414,7 +416,7 @@ The Tauri window for the login must be closed at the right moment, furthermore, 
 ...
     let timer = timer::Timer::new();
 
-    let _guard = timer.schedule_with_delay(chrono::Duration::seconds(25), move || {
+    let _guard = timer.schedule_with_delay(chrono::Duration::minutes(3), move || {
         //the time out as connect to close server
         let _ = std::net::TcpStream::connect(local_addr); 
     });
@@ -430,7 +432,7 @@ The Tauri window for the login must be closed at the right moment, furthermore, 
 ```
 The timer or the event ``CloseRequested`` connects to the server, which then causes the login to be aborted.
 
-Folgende Antwort liefert ``StandardTokenResponse``:
+``StandardTokenResponse`` returns the following response:
 ```json
 StandardTokenResponse {
     access_token: AccessToken([redacted]),

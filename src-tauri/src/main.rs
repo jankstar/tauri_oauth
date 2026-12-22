@@ -22,6 +22,8 @@ use tracing::{error, info, warn};
 pub const MAIN_DATA_FILENAME: &str = r#".tauri_oauth"#;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
+// Google may omit fields (e.g. `locale`), missing ones fall back to their default
+#[serde(default)]
 /// # User
 /// struct for the google user data
 pub struct User {
@@ -183,16 +185,10 @@ impl UserData {
 
             let userinfo: User = match serde_json::from_str(&resp) {
                 Ok(result) => result,
-                Err(_) => User {
-                    id: "".to_string(),
-                    email: "".to_string(),
-                    verified_email: false,
-                    name: "".to_string(),
-                    given_name: "".to_string(),
-                    family_name: "".to_string(),
-                    picture: "".to_string(),
-                    locale: "".to_string(),
-                },
+                Err(err) => {
+                    error!(?err, "error - userinfo could not be parsed");
+                    User::new()
+                }
             };
 
             self.user = userinfo;
@@ -321,7 +317,7 @@ async fn get_token(
 
     let timer = timer::Timer::new();
 
-    let _guard = timer.schedule_with_delay(chrono::Duration::seconds(25), move || {
+    let _guard = timer.schedule_with_delay(chrono::Duration::minutes(3), move || {
         //the time out as connect to close server
         let _ = std::net::TcpStream::connect(local_addr); 
     });
