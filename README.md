@@ -123,7 +123,7 @@ fn main() {
             if let RunEvent::ExitRequested { api, .. } = &_event {
                 println!("Exit requested: {:?}", _event);
                 // Keep the event loop running even if all windows are closed
-                // This allow us to catch tray icon events when there is no window
+                // This allows us to catch tray icon events when there is no window
                 //api.prevent_exit();
               }            
         });
@@ -157,7 +157,7 @@ pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Emitter<R
 ```
 
 ```rust
-/// The Tauri command that gets called when Tauri `invoke` JavaScript API is called
+/// The Tauri command that gets called when the Tauri `invoke` JavaScript API is called
 #[tauri::command(async)]
 async fn js2rs(
     window: tauri::WebviewWindow,
@@ -262,7 +262,7 @@ The login via ``get_token()`` can use the email address or suggest it in the mas
     // Google supports OAuth 2.0 Token Revocation (RFC-7009)
     .set_revocation_url(
         RevocationUrl::new("https://oauth2.googleapis.com/revoke".to_string())?, //.expect("Invalid revocation endpoint URL"),
-    ); //.set_introspection_uri(introspection_url);
+    ); //.set_introspection_url(introspection_url);
 
     // The HTTP client must not follow redirects (SSRF protection)
     let http_client = reqwest::Client::builder()
@@ -312,7 +312,7 @@ A CSRF token is required for the login. The permissions requested from the appli
     // Generate the authorization URL to which we'll redirect the user.
     let (authorize_url, csrf_state) = client
         .authorize_url(CsrfToken::new_random)
-        // This example is requesting access to the "gmail" features and the user's profile.
+        // This example is requesting access to the user's profile and email address.
         //.add_scope(Scope::new("https://mail.google.com".into()))
         .add_scope(Scope::new("profile email".into()))
         .add_extra_param("access_type", "offline")
@@ -333,10 +333,10 @@ This ``authorize_url`` is now started in a new Tauri window:
         handle,
         "Google_Login", /* the unique window label */
         tauri::WebviewUrl::External(
-            authorize_url.to_string().parse()?, //.expect("error WindowBuilder WindowUrl parse"),
+            authorize_url.to_string().parse()?, //.expect("error WebviewWindowBuilder WebviewUrl parse"),
         ),
     )
-    .build()?; //.expect("error WindowBuilder build");
+    .build()?; //.expect("error WebviewWindowBuilder build");
     login_window.set_title("Google Login");
     login_window.set_always_on_top(true);
 ...
@@ -348,7 +348,7 @@ Now, of course, a server must be started on the redirected URL, which then reads
     let listener = std::net::TcpListener::bind("127.0.0.1:1421")?; //.expect("error TcpListener bind");
     let local_addr = listener.local_addr()?;
 ...
-    //this is blocking listener! we use guard schedule for time out
+    //this is a blocking listener! we use a scheduled guard for the timeout
     for stream in listener.incoming() {
         let _ = login_window.is_visible()?; //check if login_window is visible
 
@@ -450,14 +450,14 @@ The Tauri window for the login must be closed at the right moment, furthermore, 
     let timer = timer::Timer::new();
 
     let _guard = timer.schedule_with_delay(chrono::Duration::minutes(3), move || {
-        //the time out as connect to close server
+        //on timeout, connect to the server to close it
         let _ = std::net::TcpStream::connect(local_addr); 
     });
 
     login_window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = &event {
         info!("event close-requested");
-        let _ = std::net::TcpStream::connect(local_addr); //connect to server to close it
+        let _ = std::net::TcpStream::connect(local_addr); //connect to the server to close it
         };
     });
 
