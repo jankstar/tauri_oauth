@@ -163,12 +163,14 @@ impl UserData {
                     }
                 };
 
-            let url = format!(
-                "https://www.googleapis.com/oauth2/v1/userinfo?alt=json&access_token={:?}",
-                l_access_token.secret()
-            );
+            let url = "https://www.googleapis.com/oauth2/v1/userinfo?alt=json";
 
-            let resp = match reqwest::get(url).await {
+            let resp = match reqwest::Client::new()
+                .get(url)
+                .bearer_auth(l_access_token.secret())
+                .send()
+                .await
+            {
                 Ok(res) => match res.text().await {
                     Ok(res_text) => res_text,
                     Err(e) => {
@@ -400,6 +402,20 @@ async fn get_token(
             if !errorinfo.is_empty() {
                 login_window.close()?;
                 Err(errorinfo)?
+            }
+
+            //if state does not match
+            if state.secret() != csrf_state.secret() {
+                let message = "Verification failed, please close window.";
+                let response = format!(
+                    "HTTP/1.1 400 Bad Request\r\ncontent-length: {}\r\n\r\n{}",
+                    message.len(),
+                    message
+                );
+                let _ = stream.write_all(response.as_bytes());
+
+                login_window.close()?;
+                Err("-- invalid state --")?
             }
 
             let message = "Verification completed, please close window.";

@@ -412,6 +412,20 @@ Now, of course, a server must be started on the redirected URL, which then reads
                 errorinfo = String::from(value.into_owned());
             }
 ...
+            //if state does not match
+            if state.secret() != csrf_state.secret() {
+                let message = "Verification failed, please close window.";
+                let response = format!(
+                    "HTTP/1.1 400 Bad Request\r\ncontent-length: {}\r\n\r\n{}",
+                    message.len(),
+                    message
+                );
+                let _ = stream.write_all(response.as_bytes());
+
+                login_window.close()?;
+                Err("-- invalid state --")?
+            }
+...
 
             // Exchange the code with a token.
             let token_response = match client
@@ -428,7 +442,7 @@ Now, of course, a server must be started on the redirected URL, which then reads
             };
 ...
 ```
-With ``code`` and the ``pkce_code_verifier`` the access token is requested.
+The returned ``state`` must match the CSRF token of the request, otherwise the login is aborted. With ``code`` and the ``pkce_code_verifier`` the access token is requested.
 
 The Tauri window for the login must be closed at the right moment, furthermore, if the window is closed (``CloseRequested``) or if it times out, the login process must be aborted:
 ```rust
