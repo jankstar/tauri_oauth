@@ -1,7 +1,7 @@
 <script lang="ts">
 import { defineComponent } from "vue";
-import { invoke } from "@tauri-apps/api/tauri";
-import { appWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export default defineComponent({
   name: "App",
@@ -65,7 +65,7 @@ export default defineComponent({
     },
 
     async on_end() {
-      await appWindow.close();
+      await getCurrentWindow().close();
     },    
 
   },

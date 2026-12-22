@@ -15,7 +15,7 @@ use std::fs;
 use std::fs::read_to_string;
 use std::io::{BufRead, BufReader, Write};
 use std::time::{Duration, Instant};
-use tauri::{EventHandler, Manager, RunEvent, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tokio::sync::Mutex;
 use tracing::{error, info, warn};
 
@@ -144,7 +144,7 @@ impl UserData {
     /// user data is retrieved.
     /// Only if both actions were successful ``true`` is returned. 
     /// is returned.  
-    pub async fn log_in(&mut self, window: &tauri::Window) -> bool {
+    pub async fn log_in(&mut self, window: &tauri::WebviewWindow) -> bool {
         let l_do: i32 = 'block: {
             let (l_access_token, l_refresh_token) =
                 match get_token(&window, self.user.email.clone(), self.refresh_token.clone()).await
@@ -234,7 +234,7 @@ pub struct AppData {
 ///
 /// https://developers.google.com/identity/protocols/
 async fn get_token(
-    window: &tauri::Window,
+    window: &tauri::WebviewWindow,
     email: String,
     refresh_token: Option<oauth2::RefreshToken>,
 ) -> Result<(AccessToken, Option<oauth2::RefreshToken>), Box<dyn std::error::Error>> {
@@ -300,10 +300,10 @@ async fn get_token(
 
     let handle = window.app_handle();
 
-    let login_window = tauri::WindowBuilder::new(
-        &handle,
+    let login_window = tauri::WebviewWindowBuilder::new(
+        handle,
         "Google_Login", /* the unique window label */
-        tauri::WindowUrl::External(
+        tauri::WebviewUrl::External(
             authorize_url.to_string().parse()?, //.expect("error WindowBuilder WindowUrl parse"),
         ),
     )
@@ -478,11 +478,11 @@ async fn get_token(
 }
 
 // A function that sends a message from Rust to JavaScript via a Tauri Event
-pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Manager<R>) {
+pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Emitter<R>) {
     let mut sub_message = message.clone();
     sub_message.truncate(50);
     info!(?sub_message, "rs2js");
-    match manager.emit_all("rs2js", message) {
+    match manager.emit("rs2js", message) {
         Ok(_) => {}
         Err(err) => {
             error!(?err);
@@ -493,7 +493,7 @@ pub fn rs2js<R: tauri::Runtime>(message: String, manager: &impl tauri::Manager<R
 /// The Tauri command that gets called when Tauri `invoke` JavaScript API is called
 #[tauri::command(async)]
 async fn js2rs(
-    window: tauri::Window,
+    window: tauri::WebviewWindow,
     message: String,
     app_data: tauri::State<'_, AppData>,
 ) -> Result<String, String> {
@@ -505,7 +505,7 @@ async fn js2rs(
         let mut logged_in = app_data.logged_in.lock().await;
 
         if logged_in.clone() != true {
-            match window.get_window("main") {
+            match window.get_webview_window("main") {
                 Some(main_window) => {
                     main_window.hide();
 
