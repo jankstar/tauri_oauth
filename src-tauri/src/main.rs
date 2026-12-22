@@ -5,7 +5,7 @@
 use dotenv::dotenv;
 use home::home_dir;
 use oauth2::{
-    basic::BasicClient, reqwest::async_http_client, revocation::StandardRevocableToken,
+    basic::BasicClient, StandardRevocableToken,
     AccessToken, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge,
     RedirectUrl, RevocationUrl, Scope, TokenResponse, TokenUrl,
 };
@@ -247,28 +247,31 @@ async fn get_token(
     let token_url = TokenUrl::new("https://www.googleapis.com/oauth2/v3/token".to_string())?; //.expect("Invalid token endpoint URL");
 
     // Set up the config for the Google OAuth2 process.
-    let client = BasicClient::new(
-        google_client_id,
-        Some(google_client_secret),
-        auth_url,
-        Some(token_url),
-    )
+    let client = BasicClient::new(google_client_id)
+    .set_client_secret(google_client_secret)
+    .set_auth_uri(auth_url)
+    .set_token_uri(token_url)
     // This example will be running its own server at http://127.0.0.1:1421
     // See below for the server implementation.
     .set_redirect_uri(
         RedirectUrl::new("http://127.0.0.1:1421".to_string())?, //.expect("Invalid redirect URL"),
     )
     // Google supports OAuth 2.0 Token Revocation (RFC-7009)
-    .set_revocation_uri(
+    .set_revocation_url(
         RevocationUrl::new("https://oauth2.googleapis.com/revoke".to_string())?, //.expect("Invalid revocation endpoint URL"),
     ); //.set_introspection_uri(introspection_url);
+
+    // The HTTP client must not follow redirects (SSRF protection)
+    let http_client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
 
     if refresh_token.is_some() {
         println!("get_token() refresh_token found");
 
         match client
         .exchange_refresh_token(&refresh_token.unwrap().clone())
-        .request_async(async_http_client)
+        .request_async(&http_client)
         .await {
             Ok(token_response) => {
                 let access_token = token_response.access_token().clone();
@@ -418,7 +421,7 @@ async fn get_token(
             let token_response = match client
                 .exchange_code(code)
                 .set_pkce_verifier(pkce_code_verifier)
-                .request_async(async_http_client)
+                .request_async(&http_client)
                 .await
             {
                 Ok(res) => res,
