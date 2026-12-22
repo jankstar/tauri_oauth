@@ -135,7 +135,7 @@ fn main() {
 }
 ```
 
-## 3.4 Tauri: rust from/to Vue.js
+## 3.3 Tauri: rust from/to Vue.js
 The transfer of data from/to rust or from/to Vue.js is done as a json string.
 In my example two commands are implemented as string: 
 ``get_user``: returns the user data, or performs a login if no user is logged in.
@@ -211,7 +211,7 @@ async fn js2rs(
 }
 ```
 
-## 3.5 Call ``log_in()`` and ``get_token`` for OAuth2
+## 3.4 Call ``log_in()`` and ``get_token`` for OAuth2
 The solution used here is taken from ``https://github.com/ramosbugs/oauth2-rs/blob/main/examples/google.rs`` and slightly optimised.
 
 The ``log_in()`` function first fetches the access token via OAuth2 and then the user data for authentication. Only if both actions were successful, ``true`` is returned.
@@ -495,7 +495,7 @@ StandardTokenResponse {
     extra_fields: EmptyExtraTokenFields,
 }
 ```
-## 3.6 Vue.js Client
+## 3.5 Vue.js Client
 The client was not implemented further for this example, only a ``get_user`` is started as ``invoke(..)`` when the app is ``created``, name and email are displayed and the commands ``get_user()`` or ``logout()`` can be issued via a button. 
 ```js
   methods: {
