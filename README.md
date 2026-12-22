@@ -1,4 +1,5 @@
 # Tauri oauth2 example (Tauri + Vue 3 + TypeScript)
+Updated in December 2026 for Tauri 2, Vite 8 and oauth2 5.
 
 ## 0 summary
 This example is a Tauri app with a Vue 3 / TS client that authenticates the user via a Google account/email, i.e., the Google login window opens and the user must log in and agree to the transfer of their profile data (name and email).
@@ -534,4 +535,5 @@ Setting up OAuth2 authentication for Google and using it in Tauri is not easy, b
 The Rust Crate for OAuth provides nice examples, but you have to search and try out the details. 
 All in all, the ``oauth2`` crate and Tauri are ready for productive use. This example itself is intended for testing only (see the note at the beginning).
 
-(2023/10/01)
+Created: 2023/10/01 <br>
+Updated: 2026/12/22 (Vite 8, Tauri 2, oauth2 5)
